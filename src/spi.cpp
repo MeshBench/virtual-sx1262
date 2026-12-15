@@ -47,6 +47,8 @@ static bool returnsData(uint8_t op) {
 }
 
 void VirtualSX1262::beginTransaction() {
+  // Chip select falling is what wakes a sleeping part, before any byte moves.
+  power_.wake(nowMs_);
   txn_.clear();
   inTxn_ = true;
   // One draw per transaction, so a command reads the same whichever way the
@@ -95,6 +97,7 @@ void VirtualSX1262::endTransaction() {
 
 void VirtualSX1262::spiTransfer(const uint8_t* out, size_t len, uint8_t* in) {
   if (len == 0) return;
+  power_.wake(nowMs_);
   refreshNoise();
   memset(in, 0, len);
   runCommand(out, len, in);
@@ -115,9 +118,12 @@ void VirtualSX1262::runCommand(const uint8_t* out, size_t len, uint8_t* in) {
   switch (op) {
     case kSetStandby:
       mode_ = 0;
+      power_.rest = len >= 2 && out[1] == 1 ? kPwrStbyXosc : kPwrStbyRc;
       break;
     case kSetSleep:
+      // Bit 2 of SleepConfig is warm start: the configuration survives.
       mode_ = 0;
+      power_.rest = len >= 2 && (out[1] & 0x04) ? kPwrSleepWarm : kPwrSleepCold;
       break;
     case kSetRx:
       // The timeout is the three bytes after the opcode. A command that arrives
@@ -335,4 +341,23 @@ void VirtualSX1262::runCommand(const uint8_t* out, size_t len, uint8_t* in) {
       runExtraCommand(op, out, len, in);
       break;
   }
+}
+
+// Receiver noise, as a counter-based stream.
+//
+// Counter-based rather than a running generator so it is reproducible from the
+// seed alone and shares no state with anything: the same node in the same run
+// sees the same noise, and two nodes with different seeds see different noise.
+// That second half is the point - firmware derives its identity from this, so a
+// stream every node shares is a keypair every node shares.
+//
+// splitmix64, which is small, has no bad seeds, and passes the only test that
+// matters here: consecutive counters give uncorrelated output, so the low bit
+// of eight successive reads is eight usable bits rather than a pattern.
+void VirtualSX1262::refreshNoise() {
+  uint64_t z = noiseSeed_ + 0x9E3779B97F4A7C15ULL * (++noiseCounter_);
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+  z ^= z >> 31;
+  noiseNow_ = (uint32_t)z;
 }

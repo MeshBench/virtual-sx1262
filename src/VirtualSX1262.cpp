@@ -99,6 +99,7 @@ void VirtualSX1262::tick(uint64_t nowMs) {
     spuriousRaises_++;
     nextSpuriousMs_ = nowMs_ + stuckIrqMs_;
   }
+  tickSniff();
   settleInbox();
 
   // A scan in progress is the chip's own business and runs before the receive
@@ -113,6 +114,7 @@ void VirtualSX1262::tick(uint64_t nowMs) {
   if (mode_ == kModeRx && rxDeadlineArmed_ && nowMs_ >= rxDeadlineMs_) {
     rxDeadlineArmed_ = false;
     mode_ = kModeStandby;
+    power_.rest = kPwrStbyRc;
     raiseIrq(kIrqTimeout);
   }
 
@@ -124,6 +126,7 @@ void VirtualSX1262::tick(uint64_t nowMs) {
   if (mode_ == kModeTx && txDeadlineArmed_ && nowMs_ >= txDeadlineMs_) {
     txDeadlineArmed_ = false;
     mode_ = kModeStandby;
+    power_.rest = kPwrStbyRc;
     raiseIrq(kIrqTimeout);
   }
 
@@ -131,7 +134,7 @@ void VirtualSX1262::tick(uint64_t nowMs) {
   // anything while its own transmitter is keyed - that is half duplex, and the
   // engine already reports the channel as clear to a node that is transmitting.
   tickFollowing();
-  if (mode_ != kModeRx) return;
+  if (mode_ != kModeRx || (sniff_.on && !sniff_.held)) return;
 
   const double symMs = symbolMs();
   if (channelBusy_) {
@@ -269,6 +272,11 @@ void VirtualSX1262::settleInbox() {
     settleStrict();
     return;
   }
+  if (mode_ == kModeRx && sniff_.on && !sniffHeard(inbox.front().size())) {
+    inbox.pop_front();
+    framesDropped_++;
+    return;
+  }
   if (mode_ == kModeRx) {
     deliverPending();
     return;
@@ -297,26 +305,9 @@ void VirtualSX1262::deliverPending() {
   // driver's channel check reads them to ask "is something arriving now".
 }
 
-// Receiver noise, as a counter-based stream.
-//
-// Counter-based rather than a running generator so it is reproducible from the
-// seed alone and shares no state with anything: the same node in the same run
-// sees the same noise, and two nodes with different seeds see different noise.
-// That second half is the point - firmware derives its identity from this, so a
-// stream every node shares is a keypair every node shares.
-//
-// splitmix64, which is small, has no bad seeds, and passes the only test that
-// matters here: consecutive counters give uncorrelated output, so the low bit
-// of eight successive reads is eight usable bits rather than a pattern.
-void VirtualSX1262::refreshNoise() {
-  uint64_t z = noiseSeed_ + 0x9E3779B97F4A7C15ULL * (++noiseCounter_);
-  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-  z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-  z ^= z >> 31;
-  noiseNow_ = (uint32_t)z;
-}
-
 void VirtualSX1262::startRx(uint32_t timeoutRaw) {
+  sniff_.on = false;  // a plain SetRx ends a sniff loop; SetRxDutyCycle restarts it
+  sniff_.held = false;
   // Entering receive starts filling the buffer from its base again.
   if (mode_ != kModeRx) {
     rxSinceMs_ = nowMs_;

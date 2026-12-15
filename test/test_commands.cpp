@@ -206,10 +206,8 @@ int main() {
   }
 
   /* ---------------------------------------------------------------- */
-  CASE("SetRxDutyCycle records its periods and leaves the receiver on");
-  /* PLACEHOLDER. A duty-cycled receiver is deaf for a scheduled fraction of the
-   * time, which changes which frames arrive at all, and that is the engine's
-   * decision rather than the chip's. Optimistic, and the test says so. */
+  CASE("SetRxDutyCycle records its periods and starts the loop listening");
+  /* The loop itself, and what it hears, is test_power.cpp's. */
   {
     vsx_chip* c = vsx_create();
     uint64_t now = 0;
@@ -220,7 +218,7 @@ int main() {
     const vsx_state s = state_of(c);
     check(s.rx_duty_rx_period == 0x001900, "the listening period is readable");
     check(s.rx_duty_sleep_period == 0x003200, "so is the sleeping one");
-    check(mode_of(c) == 1, "and the receiver stays on, which is the optimistic case");
+    check(mode_of(c) == 1, "and the loop opens with a listening window");
     vsx_destroy(c);
   }
 

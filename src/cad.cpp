@@ -72,4 +72,5 @@ void VirtualSX1262::finishCad() {
     raiseIrq(kIrqCadDetected);
   }
   mode_ = kModeStandby;
+  power_.rest = kPwrStbyRc;
 }
