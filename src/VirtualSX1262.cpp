@@ -194,6 +194,14 @@ void VirtualSX1262::deliverFrameFrom(const uint8_t* frame, size_t len,
   deliverFrame(frame, len);
 }
 
+float VirtualSX1262::airRssi() const {
+  if (channelBusy_) return rssi_;
+  // kTC plus the bandwidth plus the part's noise figure. Six dB is what the
+  // datasheet's sensitivity implies: -124 dBm at SF7 and 125 kHz, less SF7's
+  // -7.5 dB demodulation floor, is -116.5 dBm of noise in 125 kHz.
+  return -174.0f + 10.0f * log10f(bwKHz_ * 1000.0f) + 6.0f;
+}
+
 void VirtualSX1262::setChannelBusy(bool busy) {
   if (busy && !channelBusy_) busySinceMs_ = nowMs_;
   if (!busy) {

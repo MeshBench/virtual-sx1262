@@ -104,18 +104,43 @@ int main() {
     check(sample_byte(again) == first, "the same seed gives the same noise");
 
     /* The dither must not move the reading itself more than a receiver's own
-     * noise would: this register is read for signal strength as well. */
-    vsx_state st;
-    vsx_get_state(a, &st);
+     * noise would: this register is read for signal strength as well. A quiet
+     * channel at 62.5 kHz reads the thermal floor, about -120 dBm. */
     const uint8_t cmd[] = {0x15, 0x00, 0x00};
     uint8_t in[3] = {0, 0, 0};
     vsx_spi_transaction(a, cmd, in, sizeof(cmd));
     const int reported = -(int)in[2] / 2;
-    check(reported < -95 && reported > -105, "and it still reads about -100 dBm");
+    check(reported < -117 && reported > -123, "and it still reads the noise floor");
 
     vsx_destroy(a);
     vsx_destroy(b);
     vsx_destroy(again);
+  }
+
+  /* ---------------------------------------------------------------- */
+  CASE("instantaneous RSSI is the air now, not the last frame heard");
+  /* MeshCore samples GetRssiInst for its noise floor and keeps only readings
+   * within 14 dB of the floor it already has. When this answered the last
+   * frame's level, one loud packet left a board sampling for ever, polling the
+   * radio tens of thousands of times a second. */
+  {
+    vsx_chip* c = vsx_create();
+    uint64_t now = 0;
+    bring_up(c, &now);
+    auto rssi = [c]() {
+      const uint8_t cmd[] = {0x15, 0x00, 0x00};
+      uint8_t in[3] = {0, 0, 0};
+      vsx_spi_transaction(c, cmd, in, sizeof(cmd));
+      return -(int)in[2] / 2;
+    };
+    vsx_set_last_signal(c, -60.0f, 9.0f);
+    vsx_set_channel_busy(c, 1);
+    const int during = rssi();
+    check(during > -62 && during < -58, "a carrier on the air reads at its level");
+    vsx_set_channel_busy(c, 0);
+    const int after = rssi();
+    check(after < -117, "and once it has gone the receiver reads its floor again");
+    vsx_destroy(c);
   }
 
   /* ---------------------------------------------------------------- */

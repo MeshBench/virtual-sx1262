@@ -53,6 +53,15 @@ class VirtualSX1262 {
   // something a driver can read.
   void setChannelBusy(bool busy);
 
+  // What the receiver hears this instant, which is what GetRssiInst reports:
+  // the carrier while one is on the air, and otherwise its own thermal floor.
+  // Not the last frame's level. A board that heard one loud packet then read
+  // that level as its background for ever, and MeshCore's noise-floor sampling,
+  // which only keeps readings within 14 dB of the floor it has, never finished:
+  // it polled the radio tens of thousands of times a second for the rest of
+  // the run.
+  float airRssi() const;
+
   // What the engine measured for the last frame it delivered.
   void setLastSignal(float rssiDbm, float snrDb) {
     rssi_ = rssiDbm;
