@@ -34,10 +34,10 @@
 // the antenna is a board question as much as a chip one, so it belongs to
 // whatever knows the board. Reported so that it can be.
 void VirtualSX1262::applyPaConfig(const uint8_t* p) {
-  paDutyCycle_ = p[0];
-  paHpMax_ = p[1];
-  paDeviceSel_ = p[2];
-  paLut_ = p[3];
+  recorded_.paDutyCycle = p[0];
+  recorded_.paHpMax = p[1];
+  recorded_.paDeviceSel = p[2];
+  recorded_.paLut = p[3];
 }
 
 // Where the part goes when a transmission or reception finishes. ACTED ON, as
@@ -47,10 +47,10 @@ void VirtualSX1262::applyPaConfig(const uint8_t* p) {
 // this model has one standby: the difference between them is start-up latency
 // and current draw, neither of which it represents. A firmware that asks to
 // fall back to FS gets standby, and the mode it asked for is readable through
-// fallbackMode() so a host can tell that is what happened.
+// recorded().fallbackMode so a host can tell that is what happened.
 void VirtualSX1262::applyFallback() {
   mode_ = kModeStandby;
-  power_.rest = fallbackRest(fallbackMode_);
+  power_.rest = fallbackRest(recorded_.fallbackMode);
 }
 
 // GetStatus' byte. ACTED ON, where it used to be the constant 0x22.
@@ -100,7 +100,7 @@ void VirtualSX1262::latchRxHeader(bool crcOn) {
 void VirtualSX1262::endSingleShot() {
   if (!rxContinuous_) {
     mode_ = kModeStandby;
-    power_.rest = fallbackRest(fallbackMode_);
+    power_.rest = fallbackRest(recorded_.fallbackMode);
     rxDeadlineArmed_ = false;
   }
 }
@@ -213,7 +213,7 @@ bool VirtualSX1262::runExtraCommand(uint8_t op, const uint8_t* out, size_t len,
     // ACTED ON at the end of a transmission or reception, with FS collapsed
     // into standby. See applyFallback().
     case kSetRxTxFallbackMode:
-      if (len >= 2) fallbackMode_ = out[1];
+      if (len >= 2) recorded_.fallbackMode = out[1];
       return true;
 
     // ACTED ON. A symbol-count timeout is the same deadline SetRx's millisecond
@@ -281,15 +281,15 @@ bool VirtualSX1262::runExtraCommand(uint8_t op, const uint8_t* out, size_t len,
     // one that never raises the line at all, and femAtTx() would dock it for a
     // fault it does not have.
     //
-    // PLACEHOLDER: nothing reconciles the two. dio2AsRfSwitch() is reported so a
+    // PLACEHOLDER: nothing reconciles the two. recorded().dio2AsRfSwitch is reported so a
     // host can notice the case, and the honest fix is for the chip to drive
     // femAtTx_ itself when this is set, which needs a host that does not also
     // drive it.
     case kSetDio2AsRfSwitchCtrl:
-      if (len >= 2) dio2AsRfSwitch_ = out[1] != 0;
+      if (len >= 2) recorded_.dio2AsRfSwitch = out[1] != 0;
       return true;
     case kSetDio3AsTcxoCtrl:
-      dio3AsTcxo_ = true;
+      recorded_.dio3AsTcxo = true;
       return true;
 
     // RECORDED as a no-op. Image calibration is an analogue procedure with no

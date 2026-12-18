@@ -314,7 +314,7 @@ void VirtualSX1262::runCommand(const uint8_t* out, size_t len, uint8_t* in) {
       // right order for a receiver sitting on its noise floor and is what makes
       // eight reads of this register worth eight bits.
       if (len >= 3) {
-        const int base = (int)(-rssi_ * 2);
+        const int base = (int)(-airRssi() * 2);
         const int dithered = base + (int)noiseBits(2) - 1;
         in[2] = (uint8_t)(dithered < 0 ? 0 : (dithered > 255 ? 255 : dithered));
       }
