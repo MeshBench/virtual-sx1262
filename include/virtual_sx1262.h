@@ -227,7 +227,7 @@ typedef struct {
   uint8_t header_implicit; /* the three SetPacketParams fields that were */
   uint8_t crc_on;          /* discarded, all of which change airtime */
   uint8_t invert_iq;
-  uint32_t rx_duty_rx_period; /* recorded; the receiver does not sleep */
+  uint32_t rx_duty_rx_period; /* the sniff loop: see vsx_power */
   uint32_t rx_duty_sleep_period;
 } vsx_state;
 
@@ -266,6 +266,34 @@ typedef struct {
 } vsx_counters;
 
 void vsx_get_counters(const vsx_chip* chip, vsx_counters* out);
+
+/* How long the part spent in each physical state, in microseconds of chip
+ * time, for a host to multiply by the currents of the board it sits on. Not
+ * currents: those depend on the regulator, the front-end module and the board,
+ * none of which this chip knows. The states are what the silicon does rather
+ * than what was commanded - a sniff loop is split into its listening and
+ * sleeping windows, and a firmware tuning it sees the difference here. ABI 1.10.
+ */
+typedef struct {
+  uint64_t sleep_cold_us; /* SetSleep, configuration lost */
+  uint64_t sleep_warm_us; /* SetSleep warm start, and a sniff loop's sleep */
+  uint64_t stby_rc_us;
+  uint64_t stby_xosc_us;
+  uint64_t fs_us;
+  uint64_t rx_boosted_us; /* receive with RxGain 0x96 */
+  uint64_t rx_saving_us;  /* receive at any other gain */
+  uint64_t tx_us;
+  uint64_t cad_us;
+  /* tx_us again, split by programmed output power from -17 dBm (index 0) to
+   * +22 dBm (index 39), because the PA's current climbs steeply with it. */
+  uint64_t tx_us_by_dbm[40];
+  uint32_t wakes_cold; /* firmware wakes from sleep: each costs a start-up */
+  uint32_t wakes_warm;
+  uint32_t sniff_windows; /* windows a sniff loop opened on its own */
+} vsx_power;
+
+/* Brings the ledger up to the chip's clock and copies it out. */
+void vsx_get_power(vsx_chip* chip, vsx_power* out);
 
 /* MeshCore's listen-before-talk is built on the airtime the firmware itself
  * computes, so a host that needs the figure asks the chip rather than

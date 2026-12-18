@@ -40,25 +40,6 @@ void VirtualSX1262::applyPaConfig(const uint8_t* p) {
   paLut_ = p[3];
 }
 
-// SetRxDutyCycle. PLACEHOLDER.
-//
-// The part alternates receive and sleep on its own timers, waking to listen for
-// rxPeriod and sleeping for sleepPeriod, and a preamble seen during a listening
-// window holds it awake. Modelling it means a receiver that is deaf for a
-// scheduled fraction of the time, which changes which frames arrive at all, and
-// that is a decision about what a node hears: the engine already owns that, and
-// two things deciding it would be worse than one thing deciding it badly.
-//
-// So the periods are recorded and the chip stays in continuous receive. A
-// firmware using duty-cycled receive will therefore appear to hear everything,
-// which is the optimistic direction and must not be read as a result about
-// power saving.
-void VirtualSX1262::applyRxDutyCycle(const uint8_t* p) {
-  rxDutyRxPeriod_ = ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
-  rxDutySleepPeriod_ = ((uint32_t)p[3] << 16) | ((uint32_t)p[4] << 8) | p[5];
-  startRx(0);
-}
-
 // Where the part goes when a transmission or reception finishes. ACTED ON, as
 // far as this model has modes to go to.
 //
@@ -69,6 +50,7 @@ void VirtualSX1262::applyRxDutyCycle(const uint8_t* p) {
 // fallbackMode() so a host can tell that is what happened.
 void VirtualSX1262::applyFallback() {
   mode_ = kModeStandby;
+  power_.rest = fallbackRest(fallbackMode_);
 }
 
 // GetStatus' byte. ACTED ON, where it used to be the constant 0x22.
@@ -118,6 +100,7 @@ void VirtualSX1262::latchRxHeader(bool crcOn) {
 void VirtualSX1262::endSingleShot() {
   if (!rxContinuous_) {
     mode_ = kModeStandby;
+    power_.rest = fallbackRest(fallbackMode_);
     rxDeadlineArmed_ = false;
   }
 }
@@ -254,7 +237,7 @@ bool VirtualSX1262::runExtraCommand(uint8_t op, const uint8_t* out, size_t len,
       if (len >= 2) stopTimerOnPreamble_ = out[1] != 0;
       return true;
 
-    // PLACEHOLDER. See applyRxDutyCycle().
+    // ACTED ON: the part sleeps and listens on its own timers. See sniff.cpp.
     case kSetRxDutyCycle:
       if (len >= 7) applyRxDutyCycle(&out[1]);
       return true;
@@ -264,6 +247,7 @@ bool VirtualSX1262::runExtraCommand(uint8_t op, const uint8_t* out, size_t len,
     // part distinguishes them by start-up latency, which is not represented.
     case kSetFs:
       mode_ = kModeStandby;
+      power_.rest = kPwrFs;
       return true;
 
     // RECORDED, and deliberately not acted on.

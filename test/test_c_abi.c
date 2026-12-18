@@ -223,6 +223,9 @@ int main(void) {
   vsx_set_last_signal(NULL, 0.0f, 0.0f);
   vsx_get_state(NULL, &state);
   vsx_get_counters(NULL, &counters);
+  vsx_power power;
+  vsx_get_power(NULL, &power);
+  vsx_get_power(chip, NULL);
   check(vsx_busy(NULL) == 0, "a null handle is a no-op, not a crash");
   check(vsx_dio1_asserted(NULL) == 0, "vsx_dio1_asserted(NULL)");
   check(vsx_take_tx(NULL, tx, sizeof(tx)) == 0, "vsx_take_tx(NULL)");

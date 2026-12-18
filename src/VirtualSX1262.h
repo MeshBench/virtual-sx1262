@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "continuous.h"
+#include "power.h"
 
 class VirtualSX1262 {
  public:
@@ -219,6 +220,10 @@ class VirtualSX1262 {
   uint8_t packetType() const { return packetType_; }
   uint8_t fallbackMode() const { return fallbackMode_; }
   uint8_t regulatorMode() const { return regulatorMode_; }
+  Power power_;      // public so the ABI reads it without a copy
+  void notePower();  // after anything that may have moved the part on
+  void tickSniff();
+  bool sniffHeard(size_t len) const;
   bool dio2AsRfSwitch() const { return dio2AsRfSwitch_; }
   bool dio3AsTcxo() const { return dio3AsTcxo_; }
   uint8_t paDutyCycle() const { return paDutyCycle_; }
@@ -226,8 +231,8 @@ class VirtualSX1262 {
   uint8_t paDeviceSel() const { return paDeviceSel_; }
   uint8_t symbNumTimeout() const { return symbNumTimeout_; }
   bool stopTimerOnPreamble() const { return stopTimerOnPreamble_; }
-  uint32_t rxDutyRxPeriod() const { return rxDutyRxPeriod_; }
-  uint32_t rxDutySleepPeriod() const { return rxDutySleepPeriod_; }
+  uint32_t rxDutyRxPeriod() const { return sniff_.rxRaw; }
+  uint32_t rxDutySleepPeriod() const { return sniff_.sleepRaw; }
   bool txContinuousWave() const { return txContinuousWave_; }
   bool txInfinitePreamble() const { return txInfinitePreamble_; }
 
@@ -510,8 +515,7 @@ class VirtualSX1262 {
   uint8_t paLut_ = 1;
   uint8_t symbNumTimeout_ = 0;
   bool stopTimerOnPreamble_ = false;
-  uint32_t rxDutyRxPeriod_ = 0;
-  uint32_t rxDutySleepPeriod_ = 0;
+  Sniff sniff_;
   bool txContinuousWave_ = false;
   bool txInfinitePreamble_ = false;
 

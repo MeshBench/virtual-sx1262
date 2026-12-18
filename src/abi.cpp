@@ -19,7 +19,7 @@
 #include <new>
 
 #define VSX_ABI_MAJOR 1
-#define VSX_ABI_MINOR 9
+#define VSX_ABI_MINOR 10
 
 struct vsx_chip {
   VirtualSX1262 chip;
@@ -34,6 +34,9 @@ namespace {
  * on a change, so a host can wire it straight to a level-driven interrupt line
  * without filtering, and a chip nobody is listening to costs one comparison. */
 void settle_dio1(vsx_chip* c) {
+  // The same entry points are every place the part's physical state can move,
+  // so its power is charged here too.
+  c->chip.notePower();
   const bool now = c->chip.irqAsserted();
   if (now == c->dio1_last) {
     return;
@@ -246,6 +249,27 @@ void vsx_get_state(const vsx_chip* chip, vsx_state* out) {
   out->invert_iq = c.invertIq() ? 1 : 0;
   out->rx_duty_rx_period = c.rxDutyRxPeriod();
   out->rx_duty_sleep_period = c.rxDutySleepPeriod();
+}
+
+void vsx_get_power(vsx_chip* chip, vsx_power* out) {
+  if (!chip || !out) {
+    return;
+  }
+  chip->chip.notePower();
+  const Power& p = chip->chip.power_;
+  out->sleep_cold_us = p.us[kPwrSleepCold];
+  out->sleep_warm_us = p.us[kPwrSleepWarm];
+  out->stby_rc_us = p.us[kPwrStbyRc];
+  out->stby_xosc_us = p.us[kPwrStbyXosc];
+  out->fs_us = p.us[kPwrFs];
+  out->rx_boosted_us = p.us[kPwrRxBoosted];
+  out->rx_saving_us = p.us[kPwrRxSaving];
+  out->tx_us = p.us[kPwrTx];
+  out->cad_us = p.us[kPwrCad];
+  memcpy(out->tx_us_by_dbm, p.txUsByDbm, sizeof(out->tx_us_by_dbm));
+  out->wakes_cold = p.wakesCold;
+  out->wakes_warm = p.wakesWarm;
+  out->sniff_windows = p.sniffWindows;
 }
 
 void vsx_get_counters(const vsx_chip* chip, vsx_counters* out) {
