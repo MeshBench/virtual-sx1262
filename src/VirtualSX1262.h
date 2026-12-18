@@ -29,6 +29,7 @@
 
 #include "continuous.h"
 #include "power.h"
+#include "recorded.h"
 
 class VirtualSX1262 {
  public:
@@ -227,17 +228,12 @@ class VirtualSX1262 {
   // believes, and a value nobody can read back is a value nobody can check.
 
   uint8_t packetType() const { return packetType_; }
-  uint8_t fallbackMode() const { return fallbackMode_; }
+  const Recorded& recorded() const { return recorded_; }
   uint8_t regulatorMode() const { return regulatorMode_; }
   Power power_;      // public so the ABI reads it without a copy
   void notePower();  // after anything that may have moved the part on
   void tickSniff();
   bool sniffHeard(size_t len) const;
-  bool dio2AsRfSwitch() const { return dio2AsRfSwitch_; }
-  bool dio3AsTcxo() const { return dio3AsTcxo_; }
-  uint8_t paDutyCycle() const { return paDutyCycle_; }
-  uint8_t paHpMax() const { return paHpMax_; }
-  uint8_t paDeviceSel() const { return paDeviceSel_; }
   uint8_t symbNumTimeout() const { return symbNumTimeout_; }
   bool stopTimerOnPreamble() const { return stopTimerOnPreamble_; }
   uint32_t rxDutyRxPeriod() const { return sniff_.rxRaw; }
@@ -514,14 +510,8 @@ class VirtualSX1262 {
   // does rather than as zero. Zero is a legitimate setting for several of these
   // and inventing it hides a firmware that never set one.
   uint8_t packetType_ = 0x01;     // LoRa; the only type with a data path here
-  uint8_t fallbackMode_ = 0x20;   // STDBY_RC, the part's reset value
   uint8_t regulatorMode_ = 0x00;  // LDO
-  bool dio2AsRfSwitch_ = false;
-  bool dio3AsTcxo_ = false;
-  uint8_t paDutyCycle_ = 0;
-  uint8_t paHpMax_ = 0;
-  uint8_t paDeviceSel_ = 0;
-  uint8_t paLut_ = 1;
+  Recorded recorded_;
   uint8_t symbNumTimeout_ = 0;
   bool stopTimerOnPreamble_ = false;
   Sniff sniff_;
