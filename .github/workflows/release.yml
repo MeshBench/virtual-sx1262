@@ -45,9 +45,32 @@ jobs:
           install: mingw-w64-x86_64-gcc
 
       - name: build and test
+        if: matrix.name != 'linux-amd64'
         env:
           STRICT: "1"
         run: ./build.sh
+
+      # In Debian 12 rather than on the runner. A shared library asks for the
+      # glibc it was built against or newer, and ubuntu-latest moved to one
+      # (2.43) that no LTS distribution but itself has: the chip model, and the
+      # preload library that goes into somebody else's program, then refuse
+      # to load on Ubuntu 24.04 and on every Debian.
+      - name: build and test (Linux, on an older glibc)
+        if: matrix.name == 'linux-amd64'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -e STRICT=1 debian:12 bash -c \
+            'apt-get -qq update && apt-get -qq install -y g++ >/dev/null && ./build.sh'
+          sudo chown -R "$(id -u):$(id -g)" build
+
+      - name: the Linux libraries load on glibc 2.36
+        if: matrix.name == 'linux-amd64'
+        run: |
+          for f in build/*.so; do
+            need=$(objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+            echo "$f needs $need"
+            [ "$(printf '%s\nGLIBC_2.36\n' "$need" | sort -V | tail -1)" = GLIBC_2.36 ] ||
+              { echo "::error::$f needs $need, newer than Debian 12's 2.36"; exit 1; }
+          done
 
       - name: stage
         run: |
