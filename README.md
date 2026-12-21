@@ -123,6 +123,17 @@ test here and then fails in the one place it matters.
 `STRICT=1` turns warnings into errors, which is what CI uses. No dependencies
 beyond a C++17 compiler, which is not an accident: see the licence.
 
+## The Linux host
+
+`linuxhost/` builds `libmeshbench-preload.so`, which puts this chip under a
+program built for a Linux board with an SX1262 on spidev, unmodified. Started
+with `LD_PRELOAD` pointing at it, the program opens its spidev and gpiochip as
+it would on the board and is answered from the model; its clock moves only as
+far as MeshBench's engine has granted, over the same bridge protocol the native
+MeshCore build speaks, so it runs in lockstep with the rest of a simulation.
+The environment it reads is listed at the top of `linuxhost/host.h`. Linux
+only, because spidev and gpiochip are; it ships in the `linux-amd64` release.
+
 ## What it does not model
 
 Real errata, and a real preamble detector's behaviour under interference. It is

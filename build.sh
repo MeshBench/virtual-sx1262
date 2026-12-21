@@ -6,6 +6,8 @@
 #   ./build.sh shared     libvirtualsx1262.{so,dylib,dll} - for hosts loading at runtime
 #   ./build.sh test       build and run the tests
 #   ./build.sh sanitize   the tests under AddressSanitizer and UBSan
+#   ./build.sh linuxhost  libmeshbench-preload.so - Linux only: the model under an
+#                         unmodified Linux program, see linuxhost/host.h
 #   ./build.sh pedantic   the conversion and cast audit still owed on the model
 #
 # STRICT=1 turns warnings into errors, which is what CI uses. It is off by
@@ -118,6 +120,16 @@ check_shared_imports() {
   echo "checked $OUT/libvirtualsx1262.dll: nothing imported beyond kernel32 and msvcrt"
 }
 
+# A host rather than the model, so it is the one place here allowed a system
+# header: it answers a Linux program's spidev, gpiochip and clock, which only
+# Linux has. The model is compiled into it, so it travels as one file.
+build_linuxhost() {
+  [ "$SHARED_EXT" = so ] || { echo "build.sh: linuxhost is Linux only" >&2; return 0; }
+  $CXX $CXXFLAGS -fPIC -fno-exceptions -shared $SRC linuxhost/*.cpp -ldl \
+    -o "$OUT/libmeshbench-preload.so"
+  echo "built $OUT/libmeshbench-preload.so"
+}
+
 # One binary per subject rather than one big one, because the house limit on
 # file length applies to tests too and a single file had already outgrown it.
 # They share test/harness.h and nothing else, so each counts its own failures.
@@ -149,6 +161,7 @@ run_tests() {
 case "${1:-all}" in
   static) build_static ;;
   shared) build_shared ;;
+  linuxhost) build_linuxhost ;;
   test)   build_tests; run_tests ;;
   pedantic)
     # Expected to fail today. It exists to measure the audit, not to gate it.
@@ -168,6 +181,6 @@ case "${1:-all}" in
     done
     ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$OUT/test_c_abi_san"
     ;;
-  all)    build_static; build_shared; build_tests; run_tests ;;
+  all)    build_static; build_shared; build_linuxhost; build_tests; run_tests ;;
   *)      echo "build.sh: unknown target $1" >&2; exit 2 ;;
 esac

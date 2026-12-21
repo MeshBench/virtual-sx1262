@@ -56,6 +56,7 @@ jobs:
           cp include/virtual_sx1262.h "$d/include/"
           cp build/libvirtualsx1262.a "$d/lib/"
           cp build/libvirtualsx1262.so "$d/lib/" 2>/dev/null || true
+          cp build/libmeshbench-preload.so "$d/lib/" 2>/dev/null || true
           cp build/libvirtualsx1262.dylib "$d/lib/" 2>/dev/null || true
           cp build/libvirtualsx1262.dll "$d/lib/" 2>/dev/null || true
           cp LICENSE NOTICE.md README.md "$d/"
