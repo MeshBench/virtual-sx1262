@@ -95,7 +95,7 @@ jobs:
           clang-format --version
           # Globbed rather than listed: a file added to src/ and left out of a
           # list here is unformatted and CI says nothing.
-          clang-format --dry-run --Werror include/*.h src/*.h src/*.cpp test/*
+          clang-format --dry-run --Werror include/*.h src/*.h src/*.cpp test/* linuxhost/*
 
   # The rules in CLAUDE.md are only rules if something checks them.
   house-rules:
