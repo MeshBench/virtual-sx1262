@@ -15,6 +15,8 @@
 // time, as the part has one demodulator, and only in explicit header mode: an
 // implicit-header frame has no length on the air to report early.
 void VirtualSX1262::frameStarted(const uint8_t* frame, size_t len) {
+  cont_.newestMs = nowMs_;
+  listenForNewest();
   if (mode_ != kModeRx || !cont_.frame.empty() || len == 0 || headerImplicit_) {
     return;
   }
@@ -22,6 +24,19 @@ void VirtualSX1262::frameStarted(const uint8_t* frame, size_t len) {
   cont_.sinceMs = nowMs_;
   cont_.header = false;
   cont_.written = 0;
+}
+
+// A receiver with nothing to follow detects the newest carrier's preamble, while
+// there is enough of it left. On a crowded channel the air is never quiet
+// between two frames, so the quiet alone cannot say when to look again.
+void VirtualSX1262::listenForNewest() {
+  const double spare = ((double)preambleSyms_ - kPreambleSymbols) * symbolMs();
+  if (!cont_.frame.empty() || cont_.newestMs == 0) return;
+  if ((double)(nowMs_ - cont_.newestMs) > spare) return;
+  busySinceMs_ = cont_.newestMs;
+  cont_.freeMs = nowMs_;
+  preambleRaised_ = false;
+  headerRaised_ = false;
 }
 
 // The followed frame's header and payload, at the instants they arrive. The
@@ -80,6 +95,7 @@ void VirtualSX1262::dropFollowing() {
   cont_.frame.clear();
   cont_.header = false;
   cont_.written = 0;
+  listenForNewest();
 }
 
 // A frame received whole, good or not: it goes after the last one, and the
@@ -97,4 +113,5 @@ void VirtualSX1262::writeReceived(const uint8_t* frame, size_t len) {
   cont_.frame.clear();
   cont_.header = false;
   cont_.written = 0;
+  listenForNewest();
 }

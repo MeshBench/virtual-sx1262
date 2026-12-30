@@ -12,15 +12,16 @@
  * whose clock is the engine's own switches this on.
  */
 #include "VirtualSX1262.h"
+
+#include <algorithm>
+
 #include "registers.h"
 
 // When the receiver last went into receive, or the carrier began, whichever is
 // later: detection can only count preamble symbols it was listening for.
 uint64_t VirtualSX1262::listeningSinceMs() const {
-  if (strictReceive_ && rxSinceMs_ > busySinceMs_) {
-    return rxSinceMs_;
-  }
-  return busySinceMs_;
+  const uint64_t since = std::max(busySinceMs_, cont_.freeMs);
+  return strictReceive_ ? std::max(since, rxSinceMs_) : since;
 }
 
 // Whether enough preamble was left, once the receiver was listening, for the

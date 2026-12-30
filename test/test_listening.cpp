@@ -215,5 +215,58 @@ int main() {
     vsx_destroy(c);
   }
 
+  /* ---------------------------------------------------------------- */
+  CASE("a second frame is heard though the air was never quiet before it");
+  /* Two packets overlap by a little, as they do in a flood. The channel stays
+   * busy throughout, and the part still finds the second one's preamble. */
+  for (const int gap : {-20, 0, 30}) {
+    vsx_chip* c = vsx_create();
+    uint64_t now = 0;
+    bring_up(c, &now);
+    vsx_set_strict_receive(c, 1);
+    const int air = (int)vsx_est_airtime_ms(c, (int)sizeof(kFrame));
+    vsx_frame_started(c, kFrame, sizeof(kFrame));
+    vsx_set_channel_busy(c, 1);
+    for (int ms = 1; ms <= air + gap + 60; ++ms) {
+      if (ms == air + gap) vsx_frame_started(c, kFrame, sizeof(kFrame));
+      vsx_tick(c, ++now);
+      if (ms == air) {
+        vsx_deliver_frame(c, kFrame, sizeof(kFrame));
+        vsx_tick(c, now);
+        const uint8_t clr[] = {0x02, 0xFF, 0xFF};
+        vsx_spi_transaction(c, clr, nullptr, sizeof(clr));
+        set_standby(c);
+        set_rx(c);
+      }
+    }
+    check((irq_flags(c) & IRQ_PREAMBLE) != 0, "PreambleDetected for the second frame");
+    vsx_destroy(c);
+  }
+
+  /* ---------------------------------------------------------------- */
+  CASE("a frame that began well inside another is not heard after it");
+  {
+    vsx_chip* c = vsx_create();
+    uint64_t now = 0;
+    bring_up(c, &now);
+    vsx_set_strict_receive(c, 1);
+    const int air = (int)vsx_est_airtime_ms(c, (int)sizeof(kFrame));
+    vsx_frame_started(c, kFrame, sizeof(kFrame));
+    vsx_set_channel_busy(c, 1);
+    for (int ms = 1; ms <= air + 60; ++ms) {
+      if (ms == air - 80) vsx_frame_started(c, kFrame, sizeof(kFrame));
+      vsx_tick(c, ++now);
+      if (ms == air) {
+        vsx_deliver_frame(c, kFrame, sizeof(kFrame));
+        const uint8_t clr[] = {0x02, 0xFF, 0xFF};
+        vsx_spi_transaction(c, clr, nullptr, sizeof(clr));
+        set_standby(c);
+        set_rx(c);
+      }
+    }
+    check((irq_flags(c) & IRQ_PREAMBLE) == 0, "its preamble had gone by");
+    vsx_destroy(c);
+  }
+
   return report("");
 }
