@@ -140,6 +140,13 @@ int main() {
     vsx_set_channel_busy(c, 0);
     const int after = rssi();
     check(after < -117, "and once it has gone the receiver reads its floor again");
+
+    vsx_set_channel_level(c, -97.0f);
+    const int noisy = rssi();
+    check(noisy > -99 && noisy < -95, "a host that knows the level is believed");
+    vsx_set_channel_busy(c, 1);
+    const int busy = rssi();
+    check(busy > -99 && busy < -95, "with a carrier on the air too");
     vsx_destroy(c);
   }
 

@@ -19,7 +19,7 @@
 #include <new>
 
 #define VSX_ABI_MAJOR 1
-#define VSX_ABI_MINOR 10
+#define VSX_ABI_MINOR 11
 
 struct vsx_chip {
   VirtualSX1262 chip;
@@ -291,6 +291,12 @@ void vsx_get_counters(const vsx_chip* chip, vsx_counters* out) {
   out->stat_rx_packets = c.statRxPackets();
   out->stat_crc_errors = c.statCrcErrors();
   out->stat_header_errors = c.statHeaderErrors();
+}
+
+void vsx_set_channel_level(vsx_chip* chip, float dbm) {
+  if (chip) {
+    chip->chip.setChannelLevel(dbm);
+  }
 }
 
 uint32_t vsx_est_airtime_ms(const vsx_chip* chip, int len_bytes) {

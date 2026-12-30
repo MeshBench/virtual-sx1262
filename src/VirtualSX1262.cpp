@@ -195,6 +195,7 @@ void VirtualSX1262::deliverFrameFrom(const uint8_t* frame, size_t len,
 }
 
 float VirtualSX1262::airRssi() const {
+  if (channelDbm_ < 0) return channelDbm_;
   if (channelBusy_) return rssi_;
   // kTC plus the bandwidth plus the part's noise figure. Six dB is what the
   // datasheet's sensitivity implies: -124 dBm at SF7 and 125 kHz, less SF7's
