@@ -168,6 +168,11 @@ void vsx_set_fem_enabled(vsx_chip* chip, int enabled);
 /* What the last reception measured, for the registers the firmware reads back. */
 void vsx_set_last_signal(vsx_chip* chip, float rssi_dbm, float snr_db);
 
+/* The power in the receiver's channel now, noise included, which GetRssiInst
+ * reads back. A host that never calls this gets the last signal while the
+ * channel is busy and the thermal floor while it is not. Since ABI 1.11. */
+void vsx_set_channel_level(vsx_chip* chip, float dbm);
+
 /* ---- what the chip has been programmed to, and what it has seen ---- */
 
 typedef struct {
