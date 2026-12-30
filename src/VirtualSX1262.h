@@ -377,6 +377,7 @@ class VirtualSX1262 {
   void deliverPending();
   void tickFollowing();
   void dropFollowing();
+  void listenForNewest();
   void writeReceived(const uint8_t* frame, size_t len);
   ContinuousRx cont_;
 

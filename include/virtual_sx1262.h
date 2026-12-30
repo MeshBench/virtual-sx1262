@@ -148,7 +148,11 @@ void vsx_deliver_frame_failed(vsx_chip* chip, const uint8_t* frame, size_t len,
  * has to be handed over with vsx_deliver_frame or vsx_deliver_frame_failed when
  * it ends; one that never is, or that fails before its payload, is taken back
  * out. Without this a frame lands whole when it is handed over, and a driver
- * that reads late can never see the next frame's header. */
+ * that reads late can never see the next frame's header.
+ *
+ * It is also how the receiver finds a frame that begins while another is still
+ * on the air. Without it, PreambleDetected is timed from when the channel last
+ * went from quiet to busy, which on a crowded one may be many frames ago. */
 void vsx_frame_started(vsx_chip* chip, const uint8_t* frame, size_t len);
 
 /* The waveform the chip started has finished on the air. The chip cannot know

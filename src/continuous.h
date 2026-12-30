@@ -24,6 +24,10 @@ struct ContinuousRx {
   bool header = false;  // received: the length and header registers are this frame's
   size_t written = 0;   // payload bytes in the buffer so far
 
+  // When the newest carrier here began, followed or not, and when the receiver
+  // was last free to look for it.
+  uint64_t newestMs = 0, freeMs = 0;
+
   // What its header and payload replaced, put back if it comes to nothing.
   uint8_t saved[256] = {0};
   uint8_t savedLen = 0, savedCr = 0, savedCrc = 0;

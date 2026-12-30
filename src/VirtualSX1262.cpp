@@ -321,6 +321,7 @@ void VirtualSX1262::startRx(uint32_t timeoutRaw) {
   if (mode_ != kModeRx) {
     rxSinceMs_ = nowMs_;
     cont_.write = rxBase_;
+    listenForNewest();
   }
   mode_ = 1;
 
